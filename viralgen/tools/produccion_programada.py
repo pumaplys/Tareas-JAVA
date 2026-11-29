@@ -23,6 +23,26 @@ class Campaign(BaseModel):
     source_pack: Path | None = None
 
 
+def ejecutar_etapa(con, key, data, name, args, field, gate):
+    con.execute("UPDATE episodios SET etapa=? WHERE clave=?",(name,key))
+    p=subprocess.run([sys.executable,"-m","viralgen",*args],capture_output=True,text=True,check=False)
+    if p.returncode: raise ValueError(f"{name}: exit_code={p.returncode}; no se repite automaticamente")
+    r=json.loads(p.stdout)
+    if r.get(gate) is not True or r.get("simulation") is not False or not r.get(field):
+        raise ValueError(f"{name}: falta admision de produccion")
+    path=Path(r[field]).resolve(strict=True)
+    if not path.is_relative_to(data.resolve()): raise ValueError("Salida fuera de la cola de produccion")
+    return str(path)
+
+
+def producir_medios(con,key,data,script):
+    inputs=["--script",script]
+    voice=ejecutar_etapa(con,key,data,"voz",["voice","generate",*inputs,"--voice-key",key], "manifest_path","admissible_for_assembly")
+    inputs.extend(["--voice",voice])
+    media=ejecutar_etapa(con,key,data,"medios",["media","generate",*inputs,"--media-key",key],"manifest_path","admissible_for_assembly")
+    return ejecutar_etapa(con,key,data,"montaje",["render","generate",*inputs,"--media",media,"--render-key",key],"manifest_path","admissible_for_publisher")
+
+
 def run(campaign, data, day, apply):
     if day.isoweekday() not in campaign.weekdays:
         return {"state":"off_schedule"}
@@ -39,26 +59,12 @@ def run(campaign, data, day, apply):
         con.execute("CREATE TABLE IF NOT EXISTS episodios (clave TEXT PRIMARY KEY, estado TEXT, etapa TEXT)")
         if not con.execute("INSERT OR IGNORE INTO episodios VALUES(?,'started','generate')",(key,)).rowcount:
             return {"state":"already_recorded","job_key":key,"record":con.execute("SELECT estado,etapa FROM episodios WHERE clave=?",(key,)).fetchone()}
-        def step(name,args,field,gate):
-            con.execute("UPDATE episodios SET etapa=? WHERE clave=?",(name,key))
-            p=subprocess.run([sys.executable,"-m","viralgen",*args],capture_output=True,text=True,check=False)
-            if p.returncode: raise ValueError(f"{name}: exit_code={p.returncode}; no se repite automaticamente")
-            r=json.loads(p.stdout)
-            if r.get(gate) is not True or r.get("simulation") is not False or not r.get(field):
-                raise ValueError(f"{name}: falta admision de produccion")
-            path=Path(r[field]).resolve(strict=True)
-            if not path.is_relative_to(data.resolve()): raise ValueError("Salida fuera de la cola de produccion")
-            return str(path)
         args=["generate","--profile",campaign.profile,"--topic",campaign.brief,
               "--duration",str(campaign.duration),"--job-key",key]
         if campaign.source_pack: args.extend(["--source-pack",str(campaign.source_pack)])
         try:
-            script=step("guion",args,"script_path","admissible_for_media")
-            inputs=["--script",script]
-            voice=step("voz",["voice","generate",*inputs,"--voice-key",key], "manifest_path","admissible_for_assembly")
-            inputs.extend(["--voice",voice])
-            media=step("medios",["media","generate",*inputs,"--media-key",key],"manifest_path","admissible_for_assembly")
-            render=step("montaje",["render","generate",*inputs,"--media",media,"--render-key",key],"manifest_path","admissible_for_publisher")
+            script=ejecutar_etapa(con,key,data,"guion",args,"script_path","admissible_for_media")
+            render=producir_medios(con,key,data,script)
         except Exception:
             con.execute("UPDATE episodios SET estado='blocked' WHERE clave=?",(key,))
             raise
