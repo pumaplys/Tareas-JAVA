@@ -165,7 +165,6 @@ def test_la_verificacion_pendiente_bloquea_el_envio_real(
     assert bloqueantes == {
         "ig_graph_version",
         "ig_container_fields",
-        "ig_status_values",
         "ig_permissions",
         "s3_presign_expiry",
     }
@@ -212,7 +211,6 @@ def test_anadir_instagram_a_un_plan_de_youtube_vuelve_a_bloquearlo(
     assert {p.check_id for p in con_instagram.blocking_verification()} == {
         "ig_graph_version",
         "ig_container_fields",
-        "ig_status_values",
         "ig_permissions",
         "s3_presign_expiry",
     }

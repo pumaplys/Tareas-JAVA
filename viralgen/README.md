@@ -2485,3 +2485,5 @@ no gasta nada y que se ejecutó al escribirla.
 ```bash
 python tools/diagnostico_piloto.py     # qué falta configurar, sin mostrar valores
 ```
+
+Producción periódica, autorización automática y entrega por cuenta: [automatización de las tres redes](docs/automatizacion_tres_redes.md).

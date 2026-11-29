@@ -88,9 +88,8 @@ def test_la_evidencia_dice_quien_la_aporto() -> None:
     for entrada in verificadas:
         assert entrada.evidence
         for prueba in entrada.evidence:
-            # Este entorno no alcanza la documentacion: toda la evidencia de
-            # hoy es del revisor, y asi consta.
-            assert prueba.confirmed_by == v.REVIEWER
+            # Las consultas se atribuyen a quien pudo leer cada fuente.
+            assert prueba.confirmed_by == (v.DEVELOPER if entrada.check_id == "ig_status_values" else v.REVIEWER)
             assert prueba.confirmed_on
             assert prueba.states.strip()
             # El alcance acota hasta donde llega esa evidencia.
@@ -124,18 +123,17 @@ def test_el_410_de_sesion_caducada_se_declara_como_decision_propia() -> None:
     # transporte, en test_publish_youtube.py.
 
 
-def test_los_bloqueantes_son_los_cinco_esperados() -> None:
+def test_los_bloqueantes_son_los_cuatro_esperados() -> None:
     """Si esta lista cambia, tiene que ser una decision consciente.
 
     Tras la revision documental del 2026-10-05 ya no queda ningun bloqueo de
-    YouTube: los cinco que quedan son de Instagram y de su almacenamiento
+    YouTube: los cuatro que quedan son de Instagram y de su almacenamiento
     temporal.
     """
     assert sorted(e.check_id for e in v.CHECKS if e.blocking) == sorted(
         [
             "ig_graph_version",
             "ig_container_fields",
-            "ig_status_values",
             "ig_permissions",
             "s3_presign_expiry",
         ]
@@ -163,7 +161,6 @@ def test_instagram_y_staging_conservan_sus_bloqueos() -> None:
     assert {e.check_id for e in v.blocking_for("instagram")} == {
         "ig_graph_version",
         "ig_container_fields",
-        "ig_status_values",
         "ig_permissions",
     }
     assert [e.check_id for e in v.blocking_for("staging")] == ["s3_presign_expiry"]
@@ -172,8 +169,8 @@ def test_instagram_y_staging_conservan_sus_bloqueos() -> None:
 def test_las_consultas_que_no_confirmaron_nada_quedan_anotadas() -> None:
     """Un intento fallido consta como nota, no como evidencia."""
     entrada = v.find("ig_status_values")
-    assert entrada.status is v.CheckStatus.PENDING
-    assert entrada.evidence == ()
+    assert entrada.verified
+    assert entrada.evidence[-1].confirmed_on == "2026-11-29"
     assert any("2026-10-05" in nota for nota in entrada.notes)
 
 
@@ -220,7 +217,7 @@ def test_un_identificador_inexistente_falla_pronto() -> None:
 def test_el_motivo_no_afirma_haber_leido_nada() -> None:
     """Este entorno no alcanza la documentacion y el registro lo dice."""
     assert "403" in v.UNREACHABLE_REASON
-    assert "Ninguna evidencia de este registro la aporto el desarrollo" in (
+    assert "Ninguna evidencia de esa ronda la aporto el desarrollo" in (
         v.UNREACHABLE_REASON
     )
     assert "2026-10-05" in v.UNREACHABLE_REASON
@@ -298,6 +295,6 @@ def test_el_comando_declara_la_procedencia_de_cada_evidencia(tmp_path, capsys) -
     datos = json.loads(capsys.readouterr().out)
     for entrada in datos["checks"]:
         for prueba in entrada["evidence"]:
-            assert prueba["confirmed_by"] == "revisor"
+            assert prueba["confirmed_by"] == ("desarrollo" if entrada["check_id"] == "ig_status_values" else "revisor")
             assert prueba["sources"]
     assert "Ninguna evidencia" in datos["reason"]

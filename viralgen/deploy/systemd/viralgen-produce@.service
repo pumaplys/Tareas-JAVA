@@ -1,0 +1,22 @@
+[Unit]
+Description=Produce un episodio de la campana %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=viralgen
+Group=viralgen
+WorkingDirectory=/opt/viralgen-automatico
+Environment=PYTHONPATH=/opt/viralgen-automatico/src
+Environment=VIRALGEN_DATA_DIR=/var/lib/viralgen
+Environment=VIRALGEN_PROFILES_PATH=/opt/viralgen-automatico/examples/perfiles_solo_imagenes.json
+EnvironmentFile=/etc/viralgen/produccion-%i.env
+ExecStart=/usr/bin/flock --wait 3600 /var/lib/viralgen/produccion.lock /opt/viralgen-repo/viralgen/.venv/bin/python /opt/viralgen-automatico/tools/produccion_programada.py --campaign /etc/viralgen/campana-%i.json --apply
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/viralgen
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+TimeoutStartSec=2h

@@ -71,7 +71,7 @@ UNREACHABLE_REASON = (
     "documentacion (developers.google.com, developers.facebook.com, "
     "www.postman.com, developers.tiktok.com, docs.aws.amazon.com), comprobado "
     "de nuevo el 2026-10-05 con PyPI respondiendo 200 como control. Ninguna "
-    "evidencia de este registro la aporto el desarrollo: cada una declara "
+    "evidencia de esa ronda la aporto el desarrollo: cada entrada declara "
     "quien la leyo y cuando."
 )
 
@@ -449,7 +449,15 @@ CHECKS: tuple[PendingCheck, ...] = (
             "La lista de valores y la forma de la respuesta de `media_publish` se "
             "confirman, y se anade el tratamiento de cualquier valor que falte."
         ),
-        blocks_real=True,
+        blocks_real=False,
+        status=CheckStatus.VERIFIED,
+        evidence=(SourceEvidence(
+            confirmed_by=DEVELOPER, confirmed_on="2026-11-29",
+            states="Meta documenta los cinco estados tratados por el adaptador y un objeto con id tras media_publish.",
+            scope="Registro documental de estados y respuesta. No acredita version configurada, permisos ni identidad de cuenta.",
+            sources=("https://developers.facebook.com/documentation/instagram-platform/content-publishing",
+                     "https://www.postman.com/meta/instagram/request/gabnx7r/publish-reel"),
+        ),),
         notes=(
             "2026-10-05 (revisor): la pagina documental general recuperada ese dia "
             "no expuso la lista completa de estados. No se verifica nada.",

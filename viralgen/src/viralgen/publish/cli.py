@@ -107,6 +107,11 @@ def add_publish_parser(subparsers: argparse._SubParsersAction) -> None:
     check.add_argument("--plan", type=Path, required=True)
     check.add_argument("--destination", default=None)
 
+    sub.add_parser("automatic-status", help="Recibos de Buffer locales, sin red.")
+    collect = sub.add_parser("collect", help="Evalua renders nuevos sin red; --apply activa las rutas.")
+    collect.add_argument("--policy", type=Path, required=True)
+    collect.add_argument("--apply", action="store_true", help="Autoriza las rutas elegibles: encola YouTube o envia a Buffer.")
+
     approve = sub.add_parser("approve", help="Autoriza una revision concreta.")
     approve.add_argument("--plan", type=Path, required=True)
     approve.add_argument("--operator", required=True, help="Identidad local del operador.")
@@ -977,6 +982,23 @@ def _cmd_auth_instagram(args: argparse.Namespace, settings: Any) -> int:
 
 def run_publish(args: argparse.Namespace, settings: Any) -> int:
     comando = args.publish_command
+    if comando == "automatic-status":
+        from .buffer_route import TABLE
+        with Storage(Path(settings.data_dir)) as db:
+            db.connect().execute(TABLE)
+            rows = db.connect().execute("SELECT job,platform,account,state,provider_id,link,polls FROM buffer_outbox ORDER BY created_at DESC LIMIT 100")
+            _emit({"command":"publish automatic-status","buffer":[dict(r) for r in rows],"external_effects":False})
+        return 0
+    if comando == "collect":
+        from .autocollect import Policy, collect
+        try:
+            policy = Policy.model_validate_json(args.policy.read_bytes())
+        except (ValueError, OSError) as exc:
+            raise ConfigError(f"Politica de publicacion no valida: {exc}") from exc
+        result = collect(settings, policy, args.apply)
+        code = 10 if any(r["state"] == "blocked" for r in result["results"]) else 0
+        _emit({**result, "exit_code": code})
+        return code
     if comando == "plan":
         return _cmd_plan(args, settings)
     if comando == "validate":

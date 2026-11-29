@@ -1,0 +1,9 @@
+[Unit]
+Description=Evalua diariamente la campana %i
+[Timer]
+OnCalendar=*-*-* 07:00:00 Europe/Madrid
+RandomizedDelaySec=10m
+Persistent=false
+Unit=viralgen-produce@%i.service
+[Install]
+WantedBy=timers.target
