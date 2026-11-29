@@ -51,6 +51,37 @@ def config(folder, day):
     return campaign, model.model_dump_json(), assets.model_dump_json(), values
 
 
+def leer_clave(name):
+    """Acepta una sola credencial. Los diagnósticos no incluyen su contenido."""
+    while True:
+        try:
+            raw = getpass.getpass(name + " (oculta; pulsa Enter tras pegar): ")
+        except (EOFError, KeyboardInterrupt):
+            raise SystemExit("\nCancelado. Sin cambios.") from None
+        val = raw.strip()
+        if val.startswith("\x1b[200~") and val.endswith("\x1b[201~"):
+            val = val[6:-6].strip()
+        # Permite pegar una asignación o comillas, sin ejecutar ni evaluar el texto.
+        val = re.sub(rf"^(?:export[ \t]+)?{re.escape(name)}[ \t]*=[ \t]*", "", val)
+        if len(val) >= 2 and (val[0], val[-1]) in {('"','"'), ("'","'"), ("“","”"), ("‘","’")}:
+            val = val[1:-1].strip()
+        if not val:
+            reason = "No se recibió texto. Pega con clic derecho en la terminal."
+        elif any(x in val for x in ("...", "…", "*", "•")):
+            reason = "Parece una clave enmascarada. Usa el secreto completo guardado."
+        elif re.match(r"(?:OPENAI|ELEVENLABS)_API_KEY\s*=", val):
+            reason = "La asignación no corresponde a la clave solicitada."
+        elif val.startswith("key_"):
+            reason = "Parece un ID de seguimiento. Usa el secreto, no el identificador del panel."
+        elif not re.fullmatch(r"[A-Za-z0-9._+=/-]+", val):
+            reason = "La copia contiene caracteres no admitidos. Copia solo el secreto en una línea."
+        elif name == "OPENAI_API_KEY" and not val.startswith("sk-"):
+            reason = "Se esperaba el secreto de OpenAI que empieza por sk-, no un nombre o ID."
+        else:
+            return val
+        print(f"{name}: {reason} Vuelve a intentarlo o pulsa Ctrl+C.", file=sys.stderr)
+
+
 def main():
     if os.geteuid() or not sys.stdin.isatty():
         sys.exit("Requiere SSH interactivo como root.")
@@ -77,12 +108,7 @@ def main():
     choice = input("Cadencia: Enter = solo segundo cuento; SEMANAL = ahora y cada semana el mismo día: ").strip()
     if choice not in ("", "SEMANAL"):
         sys.exit("Opcion desconocida. Sin cambios.")
-    keys = {}
-    for name in ("OPENAI_API_KEY", "ELEVENLABS_API_KEY"):
-        val = getpass.getpass(name + " (oculta): ")
-        if not re.fullmatch(r"[A-Za-z0-9._+=/-]+", val) or "..." in val:
-            sys.exit("Clave vacía o con caracteres inesperados. Sin cambios.")
-        keys[name] = val
+    keys = {name: leer_clave(name) for name in ("OPENAI_API_KEY", "ELEVENLABS_API_KEY")}
     day = datetime.now(ZoneInfo("Europe/Madrid")).isoweekday()
     campaign, voices, sounds, values = config(folder, day)
     gid = grp.getgrnam("viralgen").gr_gid
