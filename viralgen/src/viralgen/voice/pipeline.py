@@ -425,6 +425,7 @@ class VoicePipeline:
         clip_info: dict[str, dict] = {}
         alineaciones: dict[str, AlignmentResult] = {}
         tolerancia = self.settings.voice_alignment_tolerance_ms / 1000.0
+        caracteres_run = 0
         escenas_pendientes: list[str] = []
 
         # Secuencia por escena: sintetizar -> guardar audio -> comprobar su
@@ -474,6 +475,7 @@ class VoicePipeline:
                 continue
 
             resultado = provider.synthesize(peticion, self.budget)
+            caracteres_run += resultado.characters_sent
             temp_dir.mkdir(parents=True, exist_ok=True)
             bruto = temp_dir / f"{escena.scene_id}.{resultado.audio_format}"
             bruto.write_bytes(resultado.audio_bytes)
@@ -533,7 +535,7 @@ class VoicePipeline:
                     escena.scene_id,
                     escena.order,
                     clip_info[escena.scene_id]["samples"],
-                    pause_samples(escena.pause_after_s, self.fmt.sample_rate_hz),
+                    self._pause_samples(escena),
                 )
                 for escena in escenas
             ]
@@ -617,9 +619,6 @@ class VoicePipeline:
             and document.simulation is False
         )
         totales = self.voice_storage.request_totals(document.job_id)
-        caracteres_run = sum(
-            dato["characters_sent"] for dato in clip_info.values()
-        )
 
         manifest = VoiceManifest(
             voice_run_id=self.voice_run_id,
@@ -704,6 +703,9 @@ class VoicePipeline:
         )
 
     # -- Piezas ------------------------------------------------------------
+
+    def _pause_samples(self, escena) -> int:
+        return pause_samples(escena.pause_after_s, self.fmt.sample_rate_hz)
 
     def _master_chunks(self, run_dir: Path, escenas, medidas, clip_info):
         """Concatena clips y pausas por bloques, sin cargar todo en memoria."""

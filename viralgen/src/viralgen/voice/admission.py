@@ -32,6 +32,8 @@ real acepte senales de prueba.
 from __future__ import annotations
 
 import json
+from uuid import UUID
+import wave
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -42,7 +44,7 @@ from ..schemas.document import ScriptDocument
 from ..textutil import sha256_text
 from ..validation import check_admission, validate_document
 from .alignment import word_spans_of
-from .audio import PcmFormat, read_wav_info
+from .audio import PcmFormat, pause_samples, read_wav_info
 from .schemas import VoiceManifest, VoiceStatus
 from .timing import DURATION_TOLERANCE
 
@@ -99,6 +101,54 @@ class VoiceAdmissionReport:
             "preview_reasons": self.preview_reasons,
             "measured_duration_s": self.measured_duration_s,
         }
+
+
+def _pausas_trazables(base, manifest, guion):
+    """Una pausa distinta del guion necesita un montaje medido y un origen verificable."""
+    hz = manifest.master.sample_rate_hz
+    escenas = sorted(manifest.scenes, key=lambda x: x.order)
+    marcas = [i.message for i in manifest.control.issues if i.code == "ritmo_editorial"]
+    try:
+        extra = {s.scene_id: s.pause_samples - pause_samples(guion[s.scene_id].pause_after_s, hz)
+                 for s in escenas}
+        if not any(extra.values()):
+            return not marcas
+        path = base / "ritmo.json"
+        if marcas != ["Pausas de montaje: ritmo.json, SHA-256 " + sha256_file(path)]:
+            return False
+        proof = json.loads(path.read_bytes())
+        uid = str(UUID(proof["parent_id"]))
+        parent = base.parent / uid / "voice.json"
+        if uid == manifest.voice_run_id or sha256_file(parent) != proof["parent_manifest_sha256"]:
+            return False
+        src = VoiceManifest.model_validate_json(parent.read_bytes())
+        if not (proof["version"] == 1 and proof["extra_samples"] == extra
+                and all(0 <= v <= round(.8 * hz) for v in extra.values())
+                and extra[escenas[-1].scene_id] == 0
+                and all(s.pause_samples <= 1.5 * hz for s in escenas)
+                and src.voice_run_id == uid and src.provider == manifest.provider
+                and src.job_id == manifest.job_id and src.simulation == manifest.simulation
+                and src.source == manifest.source and src.source.source_script_sha256 == proof["script_sha256"]
+                and src.master.sample_rate_hz == hz == proof["sample_rate_hz"]
+                and src.master.path == "audio/narration.wav"
+                and src.master.sha256 == proof["parent_master_sha256"] == sha256_file(parent.parent / src.master.path)
+                and src.master.sample_count + sum(extra.values()) == manifest.master.sample_count):
+            return False
+        # Comprueba el PCM: entre clips solo se permiten muestras de silencio.
+        with wave.open(str(base / manifest.master.path), "rb") as master:
+            for a, b in zip(sorted(src.scenes, key=lambda x: x.order), escenas, strict=True):
+                if (a.scene_id, a.clip_samples, a.clip_sha256, a.pause_samples + extra[b.scene_id]) != (
+                        b.scene_id, b.clip_samples, b.clip_sha256, b.pause_samples):
+                    return False
+                with wave.open(str(base / b.clip_path), "rb") as clip:
+                    while chunk := clip.readframes(8192):
+                        if master.readframes(len(chunk) // (clip.getnchannels() * clip.getsampwidth())) != chunk:
+                            return False
+                if master.readframes(b.pause_samples) != bytes(b.pause_samples * master.getnchannels() * master.getsampwidth()):
+                    return False
+            return not master.readframes(1)
+    except (OSError, EOFError, ValueError, TypeError, IndexError, KeyError, wave.Error):
+        return False
 
 
 def check_voice_admission(
@@ -223,6 +273,9 @@ def check_voice_admission(
         {e.scene_id for e in manifest.scenes} == set(escenas_guion),
         "el manifiesto no cubre exactamente las escenas del guion",
     )
+
+    registrar("pausas_editoriales_trazables", _pausas_trazables(base, manifest, escenas_guion),
+              "las pausas de montaje no coinciden con el guion o con su edición documentada")
 
     cursor = 0
     clips_rotos: list[str] = []

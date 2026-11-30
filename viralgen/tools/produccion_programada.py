@@ -38,7 +38,11 @@ def ejecutar_etapa(con, key, data, name, args, field, gate):
 def producir_medios(con,key,data,script):
     inputs=["--script",script]
     voice=ejecutar_etapa(con,key,data,"voz",["voice","generate",*inputs,"--voice-key",key], "manifest_path","admissible_for_assembly")
-    inputs.extend(["--voice",voice])
+    return producir_desde_voz(con,key,data,script,voice)
+
+
+def producir_desde_voz(con,key,data,script,voice):
+    inputs=["--script",script,"--voice",voice]
     media=ejecutar_etapa(con,key,data,"medios",["media","generate",*inputs,"--media-key",key],"manifest_path","admissible_for_assembly")
     return ejecutar_etapa(con,key,data,"montaje",["render","generate",*inputs,"--media",media,"--render-key",key],"manifest_path","admissible_for_publisher")
 

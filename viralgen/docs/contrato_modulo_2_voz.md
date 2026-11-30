@@ -293,3 +293,23 @@ manifiesto (duración real, no estimada) al pedir los clips, y los
 
 **La elegibilidad para monetización sigue sin ser una conclusión de este
 módulo**, igual que en el módulo 1.
+
+### Edición local de las pausas de montaje
+
+Cuando la única incidencia bloqueante de una toma es su duración, una edición
+puede conservar los WAV grabados y añadir breves pausas de observación entre
+escenas. El guion conserva sus tiempos estimados y la toma original conserva
+su estado. La edición tiene otra clave y otro maestro. No cambia la velocidad,
+el texto ni el silencio final. Admite como máximo 800 ms adicionales por corte
+y 1,5 s de pausa total en cada escena.
+
+El archivo `ritmo.json` identifica el manifiesto original, los dos hashes de
+origen (guion y maestro) y la diferencia por escena en muestras. La admisión
+comprueba ese registro, los hashes de los clips y los bytes del maestro: audio
+del clip seguido de silencio. Los subtítulos y la música usan los tiempos
+del maestro editado. Se mantienen los límites de duración y origen habituales.
+
+Para el episodio «La caja que no cerraba», el lanzador
+`tools/lanzar_ritmo_nubaria_02.sh` recompone y valida en un servicio sin red.
+Solo después reclama el episodio en SQLite y reanuda imágenes y montaje con
+la misma clave. Si la etapa pagada ya comenzó, no vuelve a lanzarla.
