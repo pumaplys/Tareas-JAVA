@@ -30,3 +30,26 @@ Es una alternativa al transporte nativo de Meta y a TikTok manual; no cambia los
 5. Diagnóstico local sin claves: `python -m viralgen publish automatic-status`. Nada llama a Buffer hasta activar rutas para cuentas concretas y disponer de un trabajo, o consultar el inventario expresamente. El proyecto no ha probado estos canales contra cuentas reales todavía.
 
 Fuentes: [API de Buffer](https://developers.buffer.com/guides/getting-started.html), [programación y capacidades](https://developers.buffer.com/guides/posts-and-scheduling.html), [medios HTTPS](https://developers.buffer.com/guides/hosting-media.html), [metadatos TikTok](https://developers.buffer.com/types/TikTokPostMetadataInput.html), [metadatos de Instagram](https://developers.buffer.com/types/InstagramPostMetadataInput.html), [directrices de TikTok](https://developers.tiktok.com/doc/content-sharing-guidelines/).
+
+### Rarezas con Cloudinary, sin AWS
+
+El colector instalado lee `/etc/viralgen/buffer.env`. Con
+`VIRALGEN_BUFFER_HOSTING=cloudinary` utiliza CLOUDINARY_CLOUD_NAME,
+CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET. La configuración de S3 sigue
+funcionando como antes si no se elige otro alojamiento.
+
+Desde el checkout fijado, con la clave piloto de Buffer ya guardada, ejecutar
+en una terminal SSH como root:
+`PYTHONPATH="$PWD/src" /opt/viralgen-repo/viralgen/.venv/bin/python tools/activar_cloudinary_rarezas.py`.
+El instalador lee las credenciales de forma privada, coteja organización,
+cuentas e IDs, y usa un MP4 sintético de un segundo para verificar subida
+firmada, descarga pública íntegra y borrado. No llama a createPost. Tras
+verificar instala solo los módulos esperados y habilita las dos rutas para
+trabajos futuros de curiosidades. No crea un productor ni un paquete de hechos.
+
+Los MP4 de producción tienen una URL pública estable y el SHA-256 en el
+identificador. No se sobrescriben ni caducan mientras Buffer pueda necesitarlos.
+La limpieza de estos MP4 es manual tras comprobar ambas entregas; borrar
+antes puede romper publicaciones pendientes. El límite local es de 100 MB por MP4.
+Fuentes: https://cloudinary.com/documentation/upload_images y
+https://developers.buffer.com/guides/hosting-media.html.

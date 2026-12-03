@@ -71,7 +71,20 @@ def check_channel(rule, found):
         raise BufferError("Instagram personal solo admite notificaciones")
 
 
+def staging_backend():
+    backend = os.environ.get("VIRALGEN_BUFFER_HOSTING", "s3")
+    if backend == "cloudinary":
+        from .cloudinary_stage import credentials
+        credentials()
+    elif backend != "s3" or not all(os.getenv(k) for k in ("VIRALGEN_BUFFER_BUCKET", "AWS_REGION")):
+        raise BufferError("Falta configurar el alojamiento de los vídeos de Buffer.")
+    return backend
+
+
 def stage(path, digest):
+    if staging_backend() == "cloudinary":
+        from .cloudinary_stage import stage as cloudinary_stage
+        return cloudinary_stage(path, digest)
     import boto3
     from botocore.config import Config
     from boto3.s3.transfer import TransferConfig
@@ -151,7 +164,7 @@ def deliver(db, store, row, rule, video, actor, settings):
             meta.update(type="reel", shouldShareToFeed=False)
         result = gql(CREATE, {"input": {"text":video.caption,"channelId":rule.buffer_channel,
                      "schedulingType":"automatic","mode":"shareNow","assets":[{"video":{"url":url}}],
-                     "aiAssisted":True,"metadata":{service:meta}}})["createPost"]
+                     "aiAssisted":True,"needsApproval":False,"metadata":{service:meta}}})["createPost"]
         if result.get("__typename")!="PostActionSuccess":
             raise BufferError("Buffer no confirmo la creacion; no se reenvia")
         post = result["post"]

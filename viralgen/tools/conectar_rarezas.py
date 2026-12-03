@@ -8,18 +8,19 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from viralgen.publish.autocollect import Policy, Rule
-from viralgen.publish.buffer_route import channels, check_channel
+from viralgen.publish.buffer_route import channels, check_channel, staging_backend
 
-def setup(path, apply):
+def setup(path, apply, *, expected=None):
     p=Policy.model_validate_json(path.read_bytes())
-    if not all(os.getenv(k) for k in ("VIRALGEN_BUFFER_BUCKET","AWS_REGION")):
-        raise ValueError("Configura el almacenamiento temporal antes de activar las rutas.")
+    staging_backend()
     found=channels()
     new=[]
     for service,platform,alias in (("instagram","instagram_reels","rarezas_ig"),("tiktok","tiktok","rarezas_tk")):
         matches=[c for c in found if c["service"]==service and c["name"].lower().lstrip("@")=="rarezasalminuto"]
         if len(matches)!=1: raise ValueError("Falta una cuenta unica @rarezasalminuto para "+service)
         c,=matches
+        if expected is not None and (c["id"], c["serviceId"], c["type"]) != expected[service]:
+            raise ValueError("La identidad del canal cambió: "+service)
         r=Rule(profile="curiosidades_corto",channel="curiosidades",platform=platform,
                alias=alias,account_id=c["serviceId"],visibility="public",audience="not_made_for_kids",
                disclosure="contains_realistic_synthetic_media",transport="buffer",
