@@ -6,6 +6,7 @@ rutas delegadas envían o consultan en Buffer según su estado. No lee decisione
 from __future__ import annotations
 
 import hashlib
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
@@ -99,6 +100,19 @@ def paths(base, row):
                 media_path=inside(folder / "media" / str(UUID(row["media_run_id"])) / "media.json"))
 
 
+NUBARIA_MUSIC_SHA = "77a72e074ca326a9d5cfe6a9eff3533624ee276e947dff6897c49af24b77cf6d"
+
+
+def check_nubaria_sound(rule, manifest):
+    if (rule.profile, rule.platform.value, rule.visibility.value) != ("infantil_cuentos", "youtube_shorts", "public"):
+        return
+    if manifest is None:
+        raise ValueError("Falta el manifiesto del montaje público.")
+    cues = json.loads(manifest.read_bytes())["audio"]["cues_used"]
+    if [(c.get("cue_type"), c.get("sha256")) for c in cues] != [("music", NUBARIA_MUSIC_SHA)]:
+        raise ValueError("El montaje público de Nubaria requiere la pista documentada Pasitos en el musgo.")
+
+
 def prepare(row, rule, base, accounts, settings, now):
     account = resolve_account(accounts, rule.alias, platform=rule.platform)
     if account.account_id != rule.account_id:
@@ -106,6 +120,7 @@ def prepare(row, rule, base, accounts, settings, now):
     inputs = paths(base, row)
     report = check_publication_admission(**inputs, settings=settings, targets=[rule.platform])
     require_mode(report, PublishMode.REAL)
+    check_nubaria_sound(rule, inputs.get('manifest_path'))
     s = report.sources
     if s is None or (s.job_id, s.render_run_id, s.profile_id, s.channel) != (
         row["job_id"], row["render_run_id"], rule.profile, rule.channel
