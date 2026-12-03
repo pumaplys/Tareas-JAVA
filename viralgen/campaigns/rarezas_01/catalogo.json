@@ -1,0 +1,35 @@
+[
+  {
+    "tema": "¿Qué vuelta termina antes Venus: sobre sí mismo o alrededor del Sol? Compara ambos movimientos sin confundir la rotación con el intervalo entre amaneceres.",
+    "id": "venus",
+    "fuente": "https://science.nasa.gov/venus/venus-facts/",
+    "titulo": "NASA Science · Venus Facts · Orbit and Rotation",
+    "hechos": [
+      ["Una rotación completa de Venus sobre su eje tarda unos 243 días terrestres.", "243 Earth days long"],
+      ["Venus completa una órbita alrededor del Sol en unos 225 días terrestres; acaba esa vuelta antes que una rotación.", "one trip around the Sun"],
+      ["Venus gira en sentido contrario a la Tierra: allí el Sol sale por el oeste y se pone por el este.", "rise in the west and set in the east"]
+    ]
+  },
+  {
+    "tema": "¿Por qué la Luna parece cambiar de forma? Distingue la parte iluminada y la parte que vemos desde la Tierra.",
+    "id": "luna",
+    "fuente": "https://science.nasa.gov/moon/moonlight/",
+    "titulo": "NASA Science · Moonlight",
+    "hechos": [
+      ["La luz que vemos en la Luna es luz del Sol reflejada por la superficie lunar.", "actually reflected sunlight"],
+      ["Fuera de los eclipses, aproximadamente la mitad de la Luna recibe luz solar y la otra queda a oscuras.", "half of the Moon is brightly sunlit"],
+      ["Al orbitar la Luna, vemos distintas proporciones de su mitad iluminada; de ahí las fases.", "the overlap between lunar daylight and the Moon’s Earth-facing side"]
+    ]
+  },
+  {
+    "tema": "¿Son los anillos de Saturno discos de una sola pieza? Acércate desde el anillo completo hasta las partículas y vuelve a la pregunta inicial.",
+    "id": "saturno",
+    "fuente": "https://science.nasa.gov/resource/translucent-arcs/",
+    "titulo": "NASA Science · Translucent Arcs",
+    "hechos": [
+      ["Los anillos de Saturno se componen principalmente de partículas de hielo de agua.", "particles of water ice"],
+      ["Hay partículas más pequeñas que un grano de arena y fragmentos tan grandes como montañas.", "smaller than a grain of sand to as large as mountains"],
+      ["Aunque los anillos son muy anchos, en muchos lugares el disco tiene un grosor de solo unos diez metros.", "10 meters"]
+    ]
+  }
+]
